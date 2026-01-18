@@ -12,21 +12,17 @@ Trigger this skill when the user asks to:
 
 ## Workflow
 
-1. **Ask Clarifying Questions** (3-5 questions)
-   - Use numbered or lettered options for quick selection
-   - Cover key aspects: goals, constraints, tech stack, priorities
-   - Wait for user answers before proceeding
-
-2. **Generate PRD Markdown**
+1. **Generate PRD Markdown**
    - Include: Project overview, goals, tech stack, user stories
    - User stories must be small and implementable in one iteration
    - Order stories by dependencies (schema → backend → frontend)
    - Include acceptance criteria for each story
    - UI stories must include "Verify in browser using webapp-testing skill"
+   - Do NOT include conversational questions or suggestions in the output
 
-3. **Save to File**
-   - Save to current directory as `[feature-name]-prd.md`
-   - Create a clear, descriptive filename
+2. **Save to File**
+   - Save to current directory as `PRD.md`
+   - This is a fixed filename for consistency
 
 ## User Story Guidelines
 

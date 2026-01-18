@@ -384,20 +384,21 @@ create_prd() {
     fi
 
     log_info "Generating PRD for: $1"
-    opencode run --agent build "Create a PRD for $1"
+    opencode run --agent build "Create a PRD for $1. Save the result as PRD.md"
 }
 
 # Convert PRD to plan.md
 convert_prd() {
     check_opencode_installed
 
-    if [ ! -f "*-prd.md" ] && [ ! -f "prd.md" ]; then
-        log_warn "No PRD file found (expected *-prd.md or prd.md)"
+    if [ ! -f "PRD.md" ]; then
+        log_warn "No PRD.md file found"
         log_warn "Generate one with: r10m create-prd \"description\""
+        exit 1
     fi
 
-    log_info "Converting PRD to plan.md..."
-    opencode run --agent build "Convert this PRD to plan.md"
+    log_info "Converting PRD.md to plan.md..."
+    opencode run --agent build "Convert PRD.md to plan.md"
 }
 
 # Run main loop
