@@ -194,7 +194,7 @@ check_opencode_installed() {
 # Check required files
 check_prerequisites() {
     if [ ! -f "$PLAN_FILE" ]; then
-        log_error "plan.md not found. Run 'r10m init' first."
+        log_error "plan.md not found. Generate one with: r10m create-prd \"your feature\""
         exit 1
     fi
 }
@@ -267,19 +267,17 @@ USAGE:
     r10m <command> [options]
 
 COMMANDS:
-    init                Initialize a new project with plan.md template
     run [iterations]     Run r10m to implement stories (default: 10 iterations)
     status              Show current progress from plan.md
-    create-prd <desc>   Generate a PRD using opencode prd skill
-    convert-prd         Convert PRD to plan.md using opencode
+    create-prd <desc>   Generate a PRD and convert it to plan.md
+    convert-prd         Convert existing PRD.md to plan.md
 
 EXAMPLES:
-    r10m init                         # Create plan.md from example
+    r10m create-prd "add user auth"   # Generate PRD and convert to plan.md
     r10m run                          # Run implementation (10 iterations)
     r10m run 5                        # Run implementation (5 iterations)
     r10m status                       # Check progress
-    r10m create-prd "add user auth"   # Generate PRD for feature
-    r10m convert-prd                  # Convert PRD to plan.md
+    r10m convert-prd                  # Convert PRD.md to plan.md
 
 ALIAS:
     riom is an alias for r10m (works identically)
@@ -288,40 +286,10 @@ For more information, visit: https://github.com/e10d/r10m
 EOF
 }
 
-# Initialize project
-init() {
-    if [ -f "$PLAN_FILE" ]; then
-        log_warn "plan.md already exists in current directory"
-        read -p "Overwrite? (y/N) " -n 1 -r
-        echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-            log_info "Aborted"
-            exit 0
-        fi
-    fi
-
-    # Find plan.md.example
-    local example_file=""
-    if [ -f "plan.md.example" ]; then
-        example_file="plan.md.example"
-    elif [ -f "$(dirname "$0")/plan.md.example" ]; then
-        example_file="$(dirname "$0")/plan.md.example"
-    elif [ -f "$HOME/.local/share/r10m/plan.md.example" ]; then
-        example_file="$HOME/.local/share/r10m/plan.md.example"
-    else
-        log_error "Could not find plan.md.example"
-        exit 1
-    fi
-
-    cp "$example_file" "$PLAN_FILE"
-    log_info "Created plan.md from example"
-    log_info "Edit plan.md with your stories, then run: r10m run"
-}
-
 # Show status
 status() {
     if [ ! -f "$PLAN_FILE" ]; then
-        log_error "plan.md not found. Run 'r10m init' first."
+        log_error "plan.md not found. Generate one with: r10m create-prd \"your feature\""
         exit 1
     fi
 
@@ -385,6 +353,15 @@ create_prd() {
 
     log_info "Generating PRD for: $1"
     opencode run --agent build "Create a PRD for $1. Save the result as PRD.md"
+
+    # Check if PRD.md was created
+    if [ -f "PRD.md" ]; then
+        log_info "PRD.md created, converting to plan.md..."
+        convert_prd
+    else
+        log_error "PRD.md was not created"
+        exit 1
+    fi
 }
 
 # Convert PRD to plan.md
@@ -427,9 +404,6 @@ run() {
 
 # Main dispatcher
 case "$1" in
-    init)
-        init
-        ;;
     run)
         run "${@:2}"
         ;;

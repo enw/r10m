@@ -30,18 +30,18 @@ This installs:
 - `r10m` CLI to `~/.local/bin/`
 - `riom` alias (identical to `r10m`)
 - Skills to `~/.config/opencode/skill/`
-- `plan.md.example` template to `~/.local/share/r10m/`
+- `plan.md.example` template to `~/.local/share/r10m/` (for manual plan creation)
 
 ## Quick Start
 
 ```bash
 # In your project directory
-r10m init                      # Create plan.md from example
-# Edit plan.md with your stories
+# Option 1: Generate PRD and auto-convert to plan.md
+r10m create-prd "add user auth" # Generate PRD and convert to plan.md
 
-# Or generate PRD first (optional)
-r10m create-prd "add user auth" # Generate PRD using opencode
-r10m convert-prd               # Convert PRD to plan.md
+# Option 2: Create plan.md manually
+cp ~/.local/share/r10m/plan.md.example .
+# Edit plan.md with your stories
 
 # Start implementation
 r10m run                       # Run with default 10 iterations
@@ -117,7 +117,7 @@ Before committing, r10m ensures:
 ## Skills
 
 ### prd
-Generate markdown PRDs from feature descriptions with clarifying questions.
+Generate markdown PRDs from feature descriptions.
 
 ### r10m-plan-creator
 Convert markdown PRDs to `plan.md` format with checkbox tracking for r10m.
