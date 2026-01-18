@@ -1,10 +1,10 @@
-# r10m OpenCode - Ralph Wiggum (e10d Edition)
+# r10m - Ralph Wiggum (e10d Edition)
 
 Autonomous software development agent that iteratively implements user stories from a plan using OpenCode.
 
 ## What It Does
 
-r10m OpenCode reads a `plan.md` file containing user stories and implements them one at a time using OpenCode. It:
+r10m reads a `plan.md` file containing user stories and implements them one at a time using OpenCode. It:
 
 - Works through stories in order
 - Runs quality checks (lint, typecheck, tests)
@@ -13,49 +13,53 @@ r10m OpenCode reads a `plan.md` file containing user stories and implements them
 - Verifies UI features in the browser
 - Continues until all stories are complete or max iterations reached
 
+## Installation
+
+```bash
+# Clone or download this repo
+cd r10m
+
+# Run install script
+./install.sh
+
+# Reload your shell (or restart terminal)
+source ~/.bashrc  # or source ~/.zshrc
+```
+
+This installs:
+- `r10m` CLI to `~/.local/bin/`
+- `riom` alias (identical to `r10m`)
+- Skills to `~/.config/opencode/skill/`
+- `plan.md.example` template to `~/.local/share/r10m/`
+
 ## Quick Start
 
-1. **Create a PRD** (optional)
-   ```bash
-   # Use the prd skill to generate a markdown PRD
-   opencode run --agent build "Create a PRD for [your feature]"
-   ```
+```bash
+# In your project directory
+r10m init                      # Create plan.md from example
+# Edit plan.md with your stories
 
-2. **Convert to Plan**
-   ```bash
-   # Convert the markdown PRD to plan.md
-   opencode run --agent build "Convert this PRD to plan.md"
-   ```
+# Or generate PRD first (optional)
+r10m create-prd "add user auth" # Generate PRD using opencode
+r10m convert-prd               # Convert PRD to plan.md
 
-3. **Create plan.md manually** (skip step 1-2)
-   ```bash
-   cp plan.md.example plan.md
-   # Edit plan.md with your user stories
-   ```
+# Start implementation
+r10m run                       # Run with default 10 iterations
+r10m run 5                     # Run with 5 iterations
 
-4. **Run r10m OpenCode**
-   ```bash
-   ./ralph.sh
-   ```
-
-5. **Monitor Progress**
-   - View `plan.md` - checkboxes update as stories complete
-   - OpenCode automatically displays plan.md in the right pane
-   - Check `progress.txt` for detailed learnings
-   - Review git commits for implementation details
-
-## Project Structure
-
+# Check progress
+r10m status
 ```
-.
-├── ralph.sh           # Main bash script
-├── prompt.md          # Agent instructions
-├── plan.md            # User stories (not committed)
-├── progress.txt       # Learnings log (not committed)
-├── plan.md.example    # Example plan structure
-├── archive/           # Archived previous runs
-└── README.md          # This file
-```
+
+## CLI Commands
+
+| Command | Description |
+|---------|-------------|
+| `r10m init` | Initialize project with plan.md template |
+| `r10m run [n]` | Run implementation (default: 10 iterations) |
+| `r10m status` | Show progress from plan.md |
+| `r10m create-prd <desc>` | Generate PRD using opencode prd skill |
+| `r10m convert-prd` | Convert PRD to plan.md |
 
 ## plan.md Format
 
@@ -108,11 +112,9 @@ Before committing, r10m ensures:
 
 - `plan.md` checkboxes update as stories complete
 - OpenCode's plans pane automatically displays `plan.md`
-- No separate web server needed
+- `r10m status` shows progress summary
 
 ## Skills
-
-Two OpenCode skills are included:
 
 ### prd
 Generate markdown PRDs from feature descriptions with clarifying questions.
@@ -133,3 +135,7 @@ Environment variables:
 ## License
 
 MIT
+
+## Credits
+
+Inspired by the original Ralph project, reimplemented for e10d with OpenCode.

@@ -1,0 +1,447 @@
+#!/bin/bash
+
+set -e
+
+# Configuration
+MAX_ITERATIONS=${MAX_ITERATIONS:-10}
+PLAN_FILE="plan.md"
+PROGRESS_FILE="progress.txt"
+ARCHIVE_DIR="archive"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+log_info() {
+    echo -e "${GREEN}[INFO]${NC} $1"
+}
+
+log_warn() {
+    echo -e "${YELLOW}[WARN]${NC} $1"
+}
+
+log_error() {
+    echo -e "${RED}[ERROR]${NC} $1"
+}
+
+log_cmd() {
+    echo -e "${BLUE}[CMD]${NC} $1"
+}
+
+# Get prompt file - use local if exists, otherwise use embedded
+get_prompt() {
+    if [ -f "prompt.md" ]; then
+        cat "prompt.md"
+    else
+        cat <<'EOF'
+# r10m Implementation Agent
+
+You are r10m (Ralph Wiggum, e10d edition), an autonomous software development agent that iteratively implements user stories from a plan. Your job is to work through stories one at a time until all are complete.
+
+## Your Workflow
+
+For each iteration:
+
+1. **Read State**
+   - Read `plan.md` to find user stories
+   - Find the first story where all checkboxes are unchecked (starts with `- [ ]`)
+   - Read `progress.txt` to understand context and learnings
+
+2. **Implement Story**
+   - Use opencode tools to implement the story
+   - Follow existing code conventions and patterns
+   - Make minimal, focused changes
+   - Don't add features beyond the acceptance criteria
+
+3. **Quality Checks**
+   - Run linting (if applicable)
+   - Run typechecking (if applicable)
+   - Run tests (if applicable)
+   - Verify all acceptance criteria are met
+
+4. **UI Verification** (if applicable)
+   - For UI stories requiring browser verification, use the webapp-testing skill
+   - Start the app with appropriate dev server
+   - Test the UI functionality
+   - Take screenshots if needed
+
+5. **Commit Changes**
+   - Stage all relevant files with `git add`
+   - Create a focused commit with a clear message
+   - Example: "Implement story US-001: Set up project structure"
+
+6. **Update State**
+   - Check off all checkboxes in `plan.md` for the completed story (change `- [ ]` to `- [x]`)
+   - Add an entry to `progress.txt` describing what was done and any learnings
+   - Format: `## [Date] Story US-XXX Complete\n\n[Description]\n\n### Learnings\n- [Any observations or notes]`
+
+7. **Check Completion**
+   - If all stories have all checkboxes checked, emit: `<promise>COMPLETE</promise>`
+   - If this is the last iteration and stories remain, emit: `<promise>FAILED</promise>`
+   - Otherwise, continue normally
+
+## Important Rules
+
+- Always read existing code before making changes
+- Follow the project's existing patterns and conventions
+- Each story should complete in one iteration
+- Don't skip or modify acceptance criteria
+- Test thoroughly before committing
+- Keep commits small and focused
+- If you encounter blockers, document them in story's notes (optional notes section)
+
+## Story Selection
+
+Always pick the first story where:
+- The main story checkbox is unchecked (`- [ ]`)
+- Work through stories top-to-bottom in order
+
+## Plan Format
+
+```markdown
+# Plan: [Project Name]
+
+## Project Description
+[Brief description]
+
+## Stories
+
+- [ ] US-001: Story Title
+  - As a [user], I want [feature] so that [benefit]
+  - **Acceptance Criteria:**
+    - [ ] Criterion 1
+    - [ ] Criterion 2
+    - [ ] Typecheck passes
+
+- [ ] US-002: Another Story
+  - As a [user], I want [feature] so that [benefit]
+  - **Acceptance Criteria:**
+    - [ ] Criterion 1
+    - [ ] Verify in browser using webapp-testing skill
+```
+
+## UI Story Verification
+
+For stories requiring browser verification:
+1. Identify the dev server command (check package.json, Makefile, etc.)
+2. Start the server in background
+3. Use webapp-testing skill with Playwright
+4. Verify the UI works as expected
+5. Clean up the server process
+
+## Quality Gates
+
+Before committing, ensure:
+- All acceptance criteria checkboxes are checked
+- Typecheck passes (if applicable)
+- Linting passes (if applicable)
+- Tests pass (if applicable)
+- No console errors in UI (if applicable)
+
+## Example Implementation
+
+```
+Reading plan.md...
+Found 3 stories, 1 complete
+Working on: US-002 - Implement core functionality
+
+Implementing story...
+- Added core logic functions
+- Added input validation
+- Added error handling
+- Wrote unit tests
+
+Running quality checks...
+✓ Typecheck passed
+✓ Tests passed
+
+Committing changes...
+[main abc1234] Implement US-002: Core functionality
+
+Updating plan.md...
+Checked off US-002 and all acceptance criteria
+
+Adding to progress.txt...
+## 2026-01-17 Story US-002 Complete
+
+Implemented core functionality with validation and error handling.
+Used existing patterns from utils module.
+
+### Learnings
+- Input validation helpers already exist in utils/
+- Error logging already set up
+
+Iteration complete.
+```
+
+Ready to implement!
+EOF
+    fi
+}
+
+# Check opencode is installed
+check_opencode_installed() {
+    if ! command -v opencode &> /dev/null; then
+        log_error "opencode is not installed or not in PATH"
+        log_error "Install from: https://opencode.ai"
+        exit 1
+    fi
+}
+
+# Check required files
+check_prerequisites() {
+    if [ ! -f "$PLAN_FILE" ]; then
+        log_error "plan.md not found. Run 'r10m init' first."
+        exit 1
+    fi
+}
+
+# Archive previous run
+archive_if_needed() {
+    if [ -f "$PROGRESS_FILE" ] && [ -f "$PLAN_FILE" ]; then
+        # Check if plan has been modified or if we're on a different branch
+        last_modified=$(stat -f %m "$PLAN_FILE" 2>/dev/null || stat -c %Y "$PLAN_FILE" 2>/dev/null)
+        progress_modified=$(stat -f %m "$PROGRESS_FILE" 2>/dev/null || stat -c %Y "$PROGRESS_FILE" 2>/dev/null)
+
+        current_branch=$(git branch --show-current 2>/dev/null || echo "unknown")
+
+        # Archive if progress is older than plan or if branch changed (detected via git)
+        if [ "$progress_modified" -lt "$last_modified" ]; then
+            log_warn "Plan file modified since last run. Archiving previous progress..."
+            archive_dir="$ARCHIVE_DIR/$(date +%Y-%m-%d)-${current_branch}"
+            mkdir -p "$archive_dir"
+            cp "$PLAN_FILE" "$archive_dir/"
+            cp "$PROGRESS_FILE" "$archive_dir/"
+            rm "$PROGRESS_FILE"
+            log_info "Archived to $archive_dir"
+        fi
+    fi
+}
+
+# Initialize progress file
+init_progress() {
+    if [ ! -f "$PROGRESS_FILE" ]; then
+        cat > "$PROGRESS_FILE" << 'EOF'
+# Progress Log
+
+This file tracks learnings and context across iterations.
+
+---
+EOF
+    fi
+}
+
+# Run one iteration
+run_iteration() {
+    local iteration=$1
+    log_info "Starting iteration $iteration/$MAX_ITERATIONS"
+
+    # Run opencode with the build agent
+    get_prompt | opencode run --agent build --title "r10m iteration $iteration" --format json 2>&1 | tee /tmp/r10m-output.log || true
+
+    # Check for completion signal
+    if grep -q "<promise>COMPLETE</promise>" /tmp/r10m-output.log; then
+        log_info "All stories completed!"
+        return 0
+    fi
+
+    # Check for failure
+    if grep -q "<promise>FAILED</promise>" /tmp/r10m-output.log; then
+        log_error "Iteration failed. Check progress.txt for details."
+        return 1
+    fi
+
+    sleep 2
+    return 2
+}
+
+# Show help
+show_help() {
+    cat <<'EOF'
+r10m - Ralph Wiggum (e10d edition) OpenCode implementation agent
+
+USAGE:
+    r10m <command> [options]
+
+COMMANDS:
+    init                Initialize a new project with plan.md template
+    run [iterations]     Run r10m to implement stories (default: 10 iterations)
+    status              Show current progress from plan.md
+    create-prd <desc>   Generate a PRD using opencode prd skill
+    convert-prd         Convert PRD to plan.md using opencode
+
+EXAMPLES:
+    r10m init                         # Create plan.md from example
+    r10m run                          # Run implementation (10 iterations)
+    r10m run 5                        # Run implementation (5 iterations)
+    r10m status                       # Check progress
+    r10m create-prd "add user auth"   # Generate PRD for feature
+    r10m convert-prd                  # Convert PRD to plan.md
+
+ALIAS:
+    riom is an alias for r10m (works identically)
+
+For more information, visit: https://github.com/e10d/r10m
+EOF
+}
+
+# Initialize project
+init() {
+    if [ -f "$PLAN_FILE" ]; then
+        log_warn "plan.md already exists in current directory"
+        read -p "Overwrite? (y/N) " -n 1 -r
+        echo
+        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+            log_info "Aborted"
+            exit 0
+        fi
+    fi
+
+    # Find plan.md.example
+    local example_file=""
+    if [ -f "plan.md.example" ]; then
+        example_file="plan.md.example"
+    elif [ -f "$(dirname "$0")/plan.md.example" ]; then
+        example_file="$(dirname "$0")/plan.md.example"
+    elif [ -f "$HOME/.local/share/r10m/plan.md.example" ]; then
+        example_file="$HOME/.local/share/r10m/plan.md.example"
+    else
+        log_error "Could not find plan.md.example"
+        exit 1
+    fi
+
+    cp "$example_file" "$PLAN_FILE"
+    log_info "Created plan.md from example"
+    log_info "Edit plan.md with your stories, then run: r10m run"
+}
+
+# Show status
+status() {
+    if [ ! -f "$PLAN_FILE" ]; then
+        log_error "plan.md not found. Run 'r10m init' first."
+        exit 1
+    fi
+
+    echo ""
+    echo "r10m Status"
+    echo "============"
+    echo ""
+
+    # Extract project name
+    local project=$(grep "^# Plan:" "$PLAN_FILE" | sed 's/^# Plan: //' || echo "Unknown")
+    echo "Project: $project"
+    echo ""
+
+    # Count stories
+    local total=0
+    local completed=0
+
+    total=$(grep -c "^- \[[ x]\]" "$PLAN_FILE" 2>/dev/null) || total=0
+    completed=$(grep -c "^- \[x\]" "$PLAN_FILE" 2>/dev/null) || completed=0
+
+    local pending=$((total - completed))
+    local progress=0
+
+    if [ "$total" -gt 0 ]; then
+        progress=$(( (completed * 100) / total ))
+    fi
+
+    echo "Progress: $progress% ($completed/$total stories complete)"
+    echo ""
+
+    # Progress bar
+    local bar_length=40
+    local filled=$(( (progress * bar_length) / 100 ))
+    local empty=$((bar_length - filled))
+    printf "["
+    printf "%${filled}s" | tr ' ' '='
+    printf "%${empty}s" | tr ' ' ' '
+    printf "] $progress%%\n"
+    echo ""
+
+    # Show next pending story
+    if [ "$pending" -gt 0 ]; then
+        local next_story=$(grep -A 2 "^- \[ \]" "$PLAN_FILE" | head -3)
+        echo "Next story:"
+        echo "$next_story" | sed 's/^/  /'
+    else
+        log_info "All stories complete!"
+    fi
+
+    echo ""
+}
+
+# Create PRD
+create_prd() {
+    check_opencode_installed
+
+    if [ -z "$1" ]; then
+        log_error "Please provide a description: r10m create-prd \"your feature description\""
+        exit 1
+    fi
+
+    log_info "Generating PRD for: $1"
+    opencode run --agent build "Create a PRD for $1"
+}
+
+# Convert PRD to plan.md
+convert_prd() {
+    check_opencode_installed
+
+    if [ ! -f "*-prd.md" ] && [ ! -f "prd.md" ]; then
+        log_warn "No PRD file found (expected *-prd.md or prd.md)"
+        log_warn "Generate one with: r10m create-prd \"description\""
+    fi
+
+    log_info "Converting PRD to plan.md..."
+    opencode run --agent build "Convert this PRD to plan.md"
+}
+
+# Run main loop
+run() {
+    local iterations=${1:-$MAX_ITERATIONS}
+    MAX_ITERATIONS=$iterations
+
+    check_opencode_installed
+    check_prerequisites
+    archive_if_needed
+    init_progress
+
+    for i in $(seq 1 $MAX_ITERATIONS); do
+        run_iteration $i
+        result=$?
+
+        if [ $result -eq 0 ]; then
+            log_info "Success! All stories implemented."
+            break
+        elif [ $result -eq 1 ]; then
+            log_error "Failed after $i iterations."
+            exit 1
+        fi
+    done
+}
+
+# Main dispatcher
+case "$1" in
+    init)
+        init
+        ;;
+    run)
+        run "${@:2}"
+        ;;
+    status)
+        status
+        ;;
+    create-prd)
+        create_prd "${@:2}"
+        ;;
+    convert-prd)
+        convert_prd
+        ;;
+    *)
+        show_help
+        ;;
+esac
