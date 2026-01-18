@@ -1,0 +1,35 @@
+# Plan: Example Project
+
+## Project Description
+An example project demonstrating the Ralph plan structure.
+
+## Stories
+
+- [ ] US-001: Set up project structure
+  - As a developer, I want a well-organized project structure so that the codebase is maintainable
+  - **Acceptance Criteria:**
+    - [ ] Create src/ directory with main application files
+    - [ ] Create tests/ directory with test files
+    - [ ] Create package.json with required dependencies
+    - [ ] Create .gitignore file
+    - [ ] Typecheck passes
+
+- [ ] US-002: Implement core functionality
+  - As a user, I want to perform basic operations so that I can use the application
+  - **Acceptance Criteria:**
+    - [ ] Implement main application logic
+    - [ ] Add input validation
+    - [ ] Add error handling
+    - [ ] Write unit tests for core functionality
+    - [ ] All tests pass
+    - [ ] Typecheck passes
+
+- [ ] US-003: Create user interface
+  - As a user, I want a clean interface so that I can easily interact with the application
+  - **Acceptance Criteria:**
+    - [ ] Design and implement main UI layout
+    - [ ] Add responsive design
+    - [ ] Add form inputs
+    - [ ] Add buttons for actions
+    - [ ] Verify in browser using webapp-testing skill
+    - [ ] Typecheck passes

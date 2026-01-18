@@ -1,0 +1,9 @@
+# Ralph OpenCode - state files (not committed)
+plan.md
+progress.txt
+
+# Archive directory (optional to commit)
+# archive/
+
+# Logs
+*.log
